@@ -586,6 +586,9 @@ def evaluate(
 
         # put responses from model into a list of length K for each request.
         for x, req in zip(resps, cloned_reqs):
+            if x is None or x == '':
+                x = ''
+                eval_logger.warning(f"Question without answer: {req}")
             req.resps.append(x)
 
         if lm.world_size > 1:

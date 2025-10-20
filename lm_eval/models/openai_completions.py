@@ -127,7 +127,7 @@ class LocalCompletionsAPI(TemplateAPI):
         if not isinstance(outputs, list):
             outputs = [outputs]
         for out in outputs:
-            tmp = [None] * len(out["choices"])
+            tmp = [''] * len(out["choices"])
             for choices in out["choices"]:
                 tmp[choices["index"]] = choices["text"]
             res = res + tmp
@@ -213,7 +213,7 @@ class LocalChatCompletion(LocalCompletionsAPI):
         if not isinstance(outputs, list):
             outputs = [outputs]
         for out in outputs:
-            tmp = [None] * len(out["choices"])
+            tmp = [''] * len(out["choices"])
             for choices in out["choices"]:
                 tmp[choices["index"]] = choices["message"]["content"]
             res = res + tmp
