@@ -23,7 +23,7 @@ from typing import (
 
 try:
     import requests
-    from aiohttp import ClientSession, ClientTimeout, TCPConnector
+    from aiohttp import ClientSession, ClientTimeout, TCPConnector, ClientResponseError
     from tenacity import RetryError, retry, stop_after_attempt, wait_exponential
     from tqdm import tqdm
     from tqdm.asyncio import tqdm_asyncio
@@ -541,8 +541,11 @@ class TemplateAPI(TemplateLM):
                     self.cache_hook.add_partial(cache_method, cache, res)
             return answers
         # If the retries also fail
+        except ClientResponseError as e:
+            eval_logger.error(f"Response Exception: {repr(e)}, {outputs}, retrying.")
+            raise e
         except BaseException as e:
-            eval_logger.error(f"Exception:{repr(e)}, {outputs}, retrying.")
+            eval_logger.error(f"Exception: {repr(e)}, {payload}")
             raise e
         finally:
             if acquired:
@@ -586,6 +589,10 @@ class TemplateAPI(TemplateLM):
         async with ClientSession(
             connector=conn, timeout=ClientTimeout(total=self.timeout)
         ) as session:
+            def _retry_error_handler(retry_state):
+                eval_logger.error(f"All retries exhausted. Last exception: {retry_state.outcome.exception()}")
+                return ['']
+
             retry_: Callable[..., Awaitable[Any]] = retry(
                 stop=stop_after_attempt(self.max_retries),
                 wait=wait_exponential(multiplier=0.5, min=1, max=10),
@@ -593,6 +600,7 @@ class TemplateAPI(TemplateLM):
                 before_sleep=lambda retry_state: eval_logger.info(
                     f"Retry attempt {retry_state.attempt_number}"
                 ),
+                retry_error_callback=_retry_error_handler,
             )(self.amodel_call)
             # Create tasks for each batch of request
             tasks = [
